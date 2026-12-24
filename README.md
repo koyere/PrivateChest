@@ -24,7 +24,7 @@ command and the container is yours.
 
 ### Minecraft
 
-**1.16.5 through 26.4.** One jar for all of them.
+**1.16.5 through 26.4.1.** One jar for all of them.
 
 Everything version-specific is resolved when the server starts, so newer containers and newer sign
 features are used when they exist and skipped quietly when they do not.
@@ -272,7 +272,7 @@ to a player is hardcoded, including the sign tag and the container type names.
 | TNT, creepers and other explosions | Yes, both halves of a double chest |
 | Fire | Yes |
 | Mobs changing the block | Yes |
-| Pistons moving the container | Yes. Barrels and shulker boxes are pushable, so this matters |
+| Pistons | Yes. A piston breaks a shulker box and spills it, so this matters |
 | Hoppers, droppers, dispensers | Yes, configurable |
 | Hopper minecarts | Yes |
 | Placing a hopper against someone else's container | Yes |

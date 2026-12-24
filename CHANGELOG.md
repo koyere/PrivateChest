@@ -25,7 +25,7 @@ Security and reliability update, recommended for every server.
 ### Improved
 - Copper golems cannot use locked containers, on Paper, Folia and their forks
 - Cheaper hopper transfers, double chest locking and offline name lookups
-- bStats 3.2.1, with Folia support. Checked against Minecraft 26.4
+- bStats 3.2.1, with Folia support. Tested on Paper 1.16.5, Paper 26.4.1 and Folia 26.3
 
 ---
 

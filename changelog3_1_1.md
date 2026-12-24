@@ -59,5 +59,5 @@ Drop in the new jar and restart. There are no new options or messages, and nothi
 
 ## Compatibility
 
-Minecraft 1.16.5 through 26.4, on Spigot, Paper, Folia and their forks. Java 8 or newer, or whatever your
-server version requires.
+Minecraft 1.16.5 through 26.4.1, on Spigot, Paper, Folia and their forks. Java 8 or newer, or whatever your
+server version requires. Tested on real Paper 1.16.5, Paper 26.4.1 and Folia 26.3 servers.
