@@ -10,6 +10,7 @@ import me.tuplugin.privatechest.storage.YamlStorage;
 import org.bukkit.Bukkit;
 
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -67,7 +68,7 @@ public class DataManager {
      */
     private DataStorage openConfiguredStorage() {
         String configured = plugin.getConfig().getString("storage-type", "yaml");
-        String type = configured == null ? "yaml" : configured.trim().toLowerCase();
+        String type = configured == null ? "yaml" : configured.trim().toLowerCase(Locale.ROOT);
 
         if ("sqlite".equals(type)) {
             DataStorage sqlite = new SqliteStorage(plugin);
@@ -86,7 +87,7 @@ public class DataManager {
         }
 
         plugin.getLogger().severe("[Storage] No storage backend could be opened. Container protection "
-                + "will not persist. Check file permissions on the plugin folder.");
+                + "is not active. See the error above.");
         return null;
     }
 
@@ -174,7 +175,7 @@ public class DataManager {
             return MigrationResult.UNKNOWN_TYPE;
         }
 
-        String target = targetType.trim().toLowerCase();
+        String target = targetType.trim().toLowerCase(Locale.ROOT);
         if (!"yaml".equals(target) && !"sqlite".equals(target)) {
             return MigrationResult.UNKNOWN_TYPE;
         }
@@ -213,6 +214,9 @@ public class DataManager {
         queue = new PersistenceQueue(plugin.getLogger(), storage, store, trustManager, resolveSaveInterval());
         store.setPersistence(queue);
         trustManager.setPersistence(queue);
+        // On Folia other regions keep locking and unlocking while this runs, so a change made after the
+        // snapshot was taken would only have reached the old backend. One rewrite from live data covers it.
+        queue.markAllDirty();
         queue.start();
 
         if (previous != null) {

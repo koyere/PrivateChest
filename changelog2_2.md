@@ -59,7 +59,7 @@ None reported for this version.
 ---
 
 ## Support & Feedback
-- Report issues on GitHub: [PrivateChest Issues](https://github.com/anthropics/claude-code/issues)
+- Report issues on GitHub: [PrivateChest Issues](https://github.com/koyere/PrivateChest/issues)
 - SpigotMC Resource: https://www.spigotmc.org/resources/privatechest.124359/
 
 Thank you for using PrivateChest!

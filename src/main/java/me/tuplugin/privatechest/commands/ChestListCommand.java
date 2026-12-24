@@ -237,6 +237,12 @@ public class ChestListCommand implements CommandExecutor, TabCompleter {
             ProtectionKey partner = canFormDouble(family) ? findPartner(key, family, remaining, registry) : null;
             if (partner != null) {
                 remaining.remove(partner);
+
+                // Before 3.1.1 a name was stored only on the half being looked at when it was set.
+                Protection other = store.get(partner);
+                if (protection.getCustomName() == null && other != null && other.getCustomName() != null) {
+                    protection = other;
+                }
             }
 
             entries.add(new Entry(key, protection, partner != null));

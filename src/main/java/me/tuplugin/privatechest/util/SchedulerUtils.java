@@ -7,6 +7,7 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.lang.reflect.Method;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -262,8 +263,8 @@ public final class SchedulerUtils {
      * The server software name, for the startup log.
      */
     public static String getServerSoftware() {
-        String version = Bukkit.getVersion().toLowerCase();
-        String name = Bukkit.getName().toLowerCase();
+        String version = Bukkit.getVersion().toLowerCase(Locale.ROOT);
+        String name = Bukkit.getName().toLowerCase(Locale.ROOT);
 
         if (FOLIA) {
             if (contains(name, version, "lightingluminol")) {

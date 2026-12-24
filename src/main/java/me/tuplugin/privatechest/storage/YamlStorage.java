@@ -2,6 +2,7 @@ package me.tuplugin.privatechest.storage;
 
 import me.tuplugin.privatechest.PrivateChest;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -79,16 +80,90 @@ public class YamlStorage implements DataStorage {
                 }
             }
 
-            dataConfig = YamlConfiguration.loadConfiguration(dataFile);
-            dataConfig.options().pathSeparator(PATH_SEPARATOR);
+            // The separator has to be in place before the file is read. Bukkit splits keys on it while
+            // parsing, so setting it afterwards is too late for "world.old,1,64,3".
+            YamlConfiguration loaded = new YamlConfiguration();
+            loaded.options().pathSeparator(PATH_SEPARATOR);
+            loaded.load(dataFile);
+            dataConfig = loaded;
 
             backupLegacyFileIfNeeded();
+            restoreNestedRecords();
             dataConfig.set(VERSION_PATH, DATA_VERSION);
             return true;
+        } catch (InvalidConfigurationException e) {
+            // YamlConfiguration.loadConfiguration() would log this and hand back an empty configuration,
+            // and the next save would then replace every protection on the server with nothing.
+            plugin.getLogger().severe("[Storage] data.yml is not valid YAML and was left untouched. Fix the "
+                    + "error below or restore a backup, then restart: " + e.getMessage());
+            return false;
         } catch (IOException e) {
             plugin.getLogger().severe("[Storage] Failed to open data.yml: " + e.getMessage());
             return false;
         }
+    }
+
+    /**
+     * Rebuilds records that an earlier version split into nested sections because the world name
+     * contains a dot.
+     *
+     * <p>{@code world.old,1,64,3} was written as {@code world: {old,1,64,3: {...}}}. Those records were
+     * skipped on load but never deleted, so they can still be recovered. They are moved rather than
+     * copied: a leftover nested copy would bring a protection back after it had been removed.</p>
+     */
+    private void restoreNestedRecords() {
+        ConfigurationSection containers = dataConfig.getConfigurationSection(CONTAINERS_SECTION);
+        if (containers == null) {
+            return;
+        }
+
+        int restored = 0;
+        for (String rawKey : new ArrayList<>(containers.getKeys(false))) {
+            ConfigurationSection entry = containers.getConfigurationSection(rawKey);
+            if (entry != null && !isRecord(entry)) {
+                restored += restoreNestedRecords(containers, entry, rawKey);
+                if (entry.getKeys(false).isEmpty()) {
+                    containers.set(rawKey, null);
+                }
+            }
+        }
+
+        if (restored > 0) {
+            plugin.getLogger().info("[Storage] Recovered " + restored + " protection(s) in worlds with a dot in "
+                    + "their name, which earlier versions could not read back.");
+        }
+    }
+
+    private int restoreNestedRecords(ConfigurationSection containers, ConfigurationSection parent, String prefix) {
+        int restored = 0;
+        for (String childKey : new ArrayList<>(parent.getKeys(false))) {
+            ConfigurationSection child = parent.getConfigurationSection(childKey);
+            if (child == null) {
+                continue;
+            }
+
+            String fullKey = prefix + "." + childKey;
+            if (!isRecord(child)) {
+                restored += restoreNestedRecords(containers, child, fullKey);
+                if (child.getKeys(false).isEmpty()) {
+                    parent.set(childKey, null);
+                }
+            } else if (ProtectionKey.deserialize(fullKey) != null) {
+                // A record already stored under the full key is newer than the nested one.
+                if (!containers.contains(fullKey)) {
+                    for (String field : child.getKeys(false)) {
+                        containers.set(path(fullKey, field), child.get(field));
+                    }
+                    restored++;
+                }
+                parent.set(childKey, null);
+            }
+        }
+        return restored;
+    }
+
+    private static boolean isRecord(ConfigurationSection section) {
+        return section.isString("owner") || section.isString("password");
     }
 
     /**

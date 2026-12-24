@@ -37,7 +37,7 @@ public class ContainerNameManager {
     private final PrivateChest plugin;
     private final ProtectionStore store;
 
-    private Pattern namePattern;
+    private volatile Pattern namePattern;
 
     public ContainerNameManager(PrivateChest plugin, ProtectionStore store) {
         this.plugin = plugin;

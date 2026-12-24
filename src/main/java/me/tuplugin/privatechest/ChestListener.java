@@ -47,7 +47,7 @@ public class ChestListener implements Listener {
         if (clickedBlock == null || !accessGuard.mayHaveProtections(clickedBlock)) {
             return;
         }
-        if (!ContainerUtils.isLockableContainer(clickedBlock.getType())) {
+        if (!ContainerUtils.isContainer(clickedBlock.getType())) {
             return;
         }
 

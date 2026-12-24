@@ -27,7 +27,8 @@ public class PrivateChest extends JavaPlugin {
     private ContainerNameManager containerNameManager;
     private BedrockUtils bedrockUtils;
     private AccessGuard accessGuard;
-    private AttemptTracker passwordAttempts;
+    /** Replaced on reload and read from command and maintenance threads. */
+    private volatile AttemptTracker passwordAttempts;
     private ContainerRegistry containerRegistry;
     private WorldPolicy worldPolicy;
     private SchedulerUtils.Task maintenanceTask;
@@ -149,6 +150,7 @@ public class PrivateChest extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new BlockProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new HopperProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new SignProtectionListener(this), this);
+        new ItemTransporterListener(this).registerIfSupported();
     }
 
     /**
@@ -183,7 +185,10 @@ public class PrivateChest extends JavaPlugin {
     private void startMaintenanceTasks() {
         long fiveMinutesInTicks = 5L * 60L * 20L;
         maintenanceTask = SchedulerUtils.runTimerAsync(this,
-                () -> passwordAttempts.purgeExpired(),
+                () -> {
+                    passwordAttempts.purgeExpired();
+                    trustManager.purgeExpiredNames();
+                },
                 fiveMinutesInTicks, fiveMinutesInTicks);
     }
 

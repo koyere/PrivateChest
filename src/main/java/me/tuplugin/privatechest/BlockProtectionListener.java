@@ -49,7 +49,7 @@ public class BlockProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onChestBreak(BlockBreakEvent event) {
         Block block = event.getBlock();
-        if (!accessGuard.mayHaveProtections(block) || !ContainerUtils.isLockableContainer(block.getType())) {
+        if (!accessGuard.mayHaveProtections(block) || !ContainerUtils.isContainer(block.getType())) {
             return;
         }
 
@@ -101,7 +101,7 @@ public class BlockProtectionListener implements Listener {
         Iterator<Block> iterator = blocks.iterator();
         while (iterator.hasNext()) {
             Block block = iterator.next();
-            if (!ContainerUtils.isLockableContainer(block.getType())) {
+            if (!ContainerUtils.isContainer(block.getType())) {
                 continue;
             }
             if (accessGuard.mayHaveProtections(block) && accessGuard.isProtected(block)) {
@@ -138,7 +138,7 @@ public class BlockProtectionListener implements Listener {
         }
 
         for (Block block : blocks) {
-            if (!ContainerUtils.isLockableContainer(block.getType())) {
+            if (!ContainerUtils.isContainer(block.getType())) {
                 continue;
             }
             if (accessGuard.mayHaveProtections(block) && accessGuard.isProtected(block)) {
@@ -171,7 +171,7 @@ public class BlockProtectionListener implements Listener {
     }
 
     private boolean isProtectedContainer(Block block) {
-        if (!ContainerUtils.isLockableContainer(block.getType())) {
+        if (!ContainerUtils.isContainer(block.getType())) {
             return false;
         }
         return accessGuard.mayHaveProtections(block) && accessGuard.isProtected(block);

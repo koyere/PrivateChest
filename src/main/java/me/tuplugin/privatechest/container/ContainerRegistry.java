@@ -97,7 +97,10 @@ public final class ContainerRegistry {
 
     private final PrivateChest plugin;
 
-    private Set<Material> lockable = EnumSet.noneOf(Material.class);
+    // Replaced as a whole on reload and never modified afterwards. Volatile so that, on Folia, regions
+    // other than the one running the reload see the new list.
+
+    private volatile Set<Material> lockable = EnumSet.noneOf(Material.class);
 
     /**
      * Everything recognised as a container, ignoring {@code containers.disabled}.
@@ -105,9 +108,9 @@ public final class ContainerRegistry {
      * <p>Kept separate so that turning a container type off stops new locks without making the cleanup
      * treat existing protections on that type as orphaned data and delete them.</p>
      */
-    private Set<Material> known = EnumSet.noneOf(Material.class);
+    private volatile Set<Material> known = EnumSet.noneOf(Material.class);
 
-    private Map<Material, ContainerFamily> families = new EnumMap<>(Material.class);
+    private volatile Map<Material, ContainerFamily> families = new EnumMap<>(Material.class);
 
     public ContainerRegistry(PrivateChest plugin) {
         this.plugin = plugin;

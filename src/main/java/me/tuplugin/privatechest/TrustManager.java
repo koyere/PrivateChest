@@ -12,6 +12,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Trust relations between container owners and the players they grant access to.
@@ -23,6 +25,10 @@ public class TrustManager implements TrustSource {
 
     /** Owner UUID string to the set of UUID strings they trust. */
     private final Map<String, Set<String>> trustRelations = new ConcurrentHashMap<>();
+
+    private static final long OFFLINE_NAME_TTL_NANOS = TimeUnit.MINUTES.toNanos(10);
+
+    private final Map<UUID, CachedName> offlineNames = new ConcurrentHashMap<>();
 
     private static TrustManager instance;
     private final PrivateChest plugin;
@@ -66,14 +72,19 @@ public class TrustManager implements TrustSource {
             return false;
         }
 
-        boolean added = trustRelations
-                .computeIfAbsent(ownerUUID, k -> ConcurrentHashMap.newKeySet())
-                .add(trustedUUID);
+        // Adding and removing both run inside the map's lock for this owner. Otherwise a removal that
+        // empties the list could discard it just as another thread adds to it.
+        AtomicBoolean added = new AtomicBoolean();
+        trustRelations.compute(ownerUUID, (owner, existing) -> {
+            Set<String> trusted = existing == null ? ConcurrentHashMap.newKeySet() : existing;
+            added.set(trusted.add(trustedUUID));
+            return trusted;
+        });
 
-        if (added) {
+        if (added.get()) {
             markDirty(ownerUUID);
         }
-        return added;
+        return added.get();
     }
 
     /**
@@ -98,19 +109,16 @@ public class TrustManager implements TrustSource {
             return false;
         }
 
-        Set<String> trusted = trustRelations.get(ownerUUID);
-        if (trusted == null) {
-            return false;
-        }
+        AtomicBoolean removed = new AtomicBoolean();
+        trustRelations.computeIfPresent(ownerUUID, (owner, trusted) -> {
+            removed.set(trusted.remove(trustedUUID));
+            return trusted.isEmpty() ? null : trusted;
+        });
 
-        boolean removed = trusted.remove(trustedUUID);
-        if (trusted.isEmpty()) {
-            trustRelations.remove(ownerUUID, trusted);
-        }
-        if (removed) {
+        if (removed.get()) {
             markDirty(ownerUUID);
         }
-        return removed;
+        return removed.get();
     }
 
     /**
@@ -140,14 +148,8 @@ public class TrustManager implements TrustSource {
 
         removeOwner(playerUUID);
 
-        for (Map.Entry<String, Set<String>> entry : trustRelations.entrySet()) {
-            Set<String> trusted = entry.getValue();
-            if (trusted.remove(playerUUID)) {
-                if (trusted.isEmpty()) {
-                    trustRelations.remove(entry.getKey(), trusted);
-                }
-                markDirty(entry.getKey());
-            }
+        for (String ownerUUID : owners()) {
+            untrustPlayer(ownerUUID, playerUUID);
         }
     }
 
@@ -274,7 +276,11 @@ public class TrustManager implements TrustSource {
     // --- Helpers ---
 
     /**
-     * Best-effort player name for a UUID, for display in trust lists.
+     * Best-effort player name for a UUID, for display in trust lists and denial messages.
+     *
+     * <p>The name of an offline player may have to be read from their data file. This is asked on every
+     * denied click and every keystroke of tab completion, on a server thread, so the answer is kept for
+     * a while. Online players are always answered live.</p>
      */
     public String getPlayerName(String uuid) {
         if (uuid == null) {
@@ -285,11 +291,42 @@ public class TrustManager implements TrustSource {
             UUID parsed = UUID.fromString(uuid);
             Player online = Bukkit.getPlayer(parsed);
             if (online != null) {
+                offlineNames.remove(parsed);
                 return online.getName();
             }
-            return Bukkit.getOfflinePlayer(parsed).getName();
+
+            long now = System.nanoTime();
+            CachedName cached = offlineNames.get(parsed);
+            if (cached == null || cached.isExpired(now)) {
+                cached = new CachedName(Bukkit.getOfflinePlayer(parsed).getName(), now);
+                offlineNames.put(parsed, cached);
+            }
+            return cached.name;
         } catch (IllegalArgumentException e) {
             return null;
+        }
+    }
+
+    /**
+     * Drops expired names, so the cache does not grow with every player ever looked up.
+     */
+    public void purgeExpiredNames() {
+        long now = System.nanoTime();
+        offlineNames.values().removeIf(cached -> cached.isExpired(now));
+    }
+
+    private static final class CachedName {
+        /** Null when the server does not know the player, which is as slow to find out as a name. */
+        private final String name;
+        private final long readAt;
+
+        private CachedName(String name, long readAt) {
+            this.name = name;
+            this.readAt = readAt;
+        }
+
+        private boolean isExpired(long now) {
+            return now - readAt > OFFLINE_NAME_TTL_NANOS;
         }
     }
 }

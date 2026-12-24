@@ -43,7 +43,20 @@ public final class ContainerUtils {
     }
 
     /**
-     * Whether a material can be protected.
+     * Whether a material is a container at all, including types listed in {@code containers.disabled}.
+     *
+     * <p>Everything that enforces, shows or removes an existing protection asks this. Disabling a type
+     * only stops new locks: if enforcement followed the same setting, disabling barrels would silently
+     * open every barrel already locked.</p>
+     */
+    public static boolean isContainer(Material type) {
+        ContainerRegistry registry = registry();
+        return registry != null && registry.isKnownContainer(type);
+    }
+
+    /**
+     * Whether a new protection may be created on a material. Never use this to enforce existing ones;
+     * see {@link #isContainer(Material)}.
      */
     public static boolean isLockableContainer(Material type) {
         ContainerRegistry registry = registry();
@@ -58,7 +71,7 @@ public final class ContainerUtils {
      */
     public static Set<Block> getContainerBlocks(Block block) {
         Set<Block> blocks = new HashSet<>();
-        if (block == null || !isLockableContainer(block.getType())) {
+        if (block == null || !isContainer(block.getType())) {
             return blocks;
         }
         blocks.add(block);
@@ -165,7 +178,7 @@ public final class ContainerUtils {
         }
 
         Block hit = result.getHitBlock();
-        return isLockableContainer(hit.getType()) ? hit : null;
+        return isContainer(hit.getType()) ? hit : null;
     }
 
     /**

@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Helpers for building tab completion results.
@@ -24,10 +25,10 @@ public final class TabUtils {
      * Filters options by what the player has typed so far, case-insensitively.
      */
     public static List<String> filter(Collection<String> options, String typed) {
-        String prefix = typed == null ? "" : typed.toLowerCase();
+        String prefix = typed == null ? "" : typed.toLowerCase(Locale.ROOT);
         List<String> matches = new ArrayList<>();
         for (String option : options) {
-            if (option != null && option.toLowerCase().startsWith(prefix)) {
+            if (option != null && option.toLowerCase(Locale.ROOT).startsWith(prefix)) {
                 matches.add(option);
             }
         }

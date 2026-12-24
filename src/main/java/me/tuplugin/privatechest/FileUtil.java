@@ -1,5 +1,6 @@
 package me.tuplugin.privatechest;
 
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -63,7 +64,18 @@ public final class FileUtil {
                 return;
             }
 
-            FileConfiguration existingConfig = YamlConfiguration.loadConfiguration(file);
+            // Loaded strictly. YamlConfiguration.loadConfiguration() returns an empty configuration for a
+            // file with a syntax error, every key would then look missing, and saving would replace the
+            // owner's whole file with defaults because of one misplaced space.
+            YamlConfiguration existingConfig = new YamlConfiguration();
+            try {
+                existingConfig.load(file);
+            } catch (InvalidConfigurationException e) {
+                bundled.close();
+                plugin.getLogger().severe(fileName + " is not valid YAML. It was left untouched and default "
+                        + "values are used until it is fixed: " + e.getMessage());
+                return;
+            }
 
             FileConfiguration defaultConfig;
             try (Reader reader = new InputStreamReader(bundled, StandardCharsets.UTF_8)) {

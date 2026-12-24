@@ -7,6 +7,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Reads sign text across Minecraft versions.
@@ -148,6 +149,6 @@ public final class SignCompat {
             }
             result.append(c);
         }
-        return result.toString().trim().toLowerCase();
+        return result.toString().trim().toLowerCase(Locale.ROOT);
     }
 }

@@ -1,5 +1,7 @@
 package me.tuplugin.privatechest.container;
 
+import java.util.Locale;
+
 /**
  * Groups container materials that should be treated as one kind.
  *
@@ -54,7 +56,9 @@ public enum ContainerFamily {
             return OTHER;
         }
 
-        String name = materialName.toUpperCase();
+        // Locale.ROOT throughout the plugin: on a machine set to Turkish, plain upper-casing turns "i"
+        // into a dotted capital and no name containing one would ever match.
+        String name = materialName.toUpperCase(Locale.ROOT);
 
         if (name.contains("SHULKER_BOX")) {
             return SHULKER_BOX;

@@ -48,16 +48,18 @@ public class MessageManager {
 
     private final PrivateChest plugin;
 
+    // Volatile because a reload runs on one thread and, on Folia, messages are sent from many.
+
     /** The server owner's active message file. */
-    private FileConfiguration base;
+    private volatile FileConfiguration base;
 
     /** Language code to its message file, loaded from the lang/ folder. */
-    private Map<String, FileConfiguration> languages = new HashMap<>();
+    private volatile Map<String, FileConfiguration> languages = new HashMap<>();
 
-    private String defaultLanguage = FALLBACK_LANGUAGE;
-    private boolean usePlayerLocale;
-    private boolean usePrefix;
-    private String prefix;
+    private volatile String defaultLanguage = FALLBACK_LANGUAGE;
+    private volatile boolean usePlayerLocale;
+    private volatile boolean usePrefix;
+    private volatile String prefix;
 
     public MessageManager(PrivateChest plugin) {
         this.plugin = plugin;
@@ -76,7 +78,19 @@ public class MessageManager {
         // New keys added by an update arrive in the server's chosen language, not always in English.
         FileUtil.updateConfigFrom(plugin, "messages.yml", languageResource(defaultLanguage));
 
-        base = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "messages.yml"));
+        FileConfiguration loaded =
+                YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "messages.yml"));
+
+        // Bundled text stands in for anything messages.yml cannot provide, so a syntax error in that file
+        // does not leave players reading raw message keys.
+        FileConfiguration bundled = readBundled(plugin, languageResource(defaultLanguage));
+        if (bundled == null) {
+            bundled = readBundled(plugin, languageResource(FALLBACK_LANGUAGE));
+        }
+        if (bundled != null) {
+            loaded.setDefaults(bundled);
+        }
+        base = loaded;
 
         languages = usePlayerLocale ? loadLanguageFolder() : Collections.<String, FileConfiguration>emptyMap();
 

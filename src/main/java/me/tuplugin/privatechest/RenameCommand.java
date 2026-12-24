@@ -1,7 +1,9 @@
 package me.tuplugin.privatechest;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import org.bukkit.Location;
 import org.bukkit.block.Block;
@@ -27,10 +29,12 @@ public class RenameCommand implements CommandExecutor, TabCompleter {
     /** Words that clear the name instead of setting one. */
     private static final List<String> CLEAR_KEYWORDS = Arrays.asList("remove", "clear", "delete");
 
+    private final ChestLocker chestLocker;
     private final ContainerNameManager nameManager;
     private final MessageManager messages;
 
     public RenameCommand(PrivateChest plugin) {
+        this.chestLocker = plugin.getChestLocker();
         this.nameManager = plugin.getContainerNameManager();
         this.messages = plugin.getMessageManager();
     }
@@ -60,20 +64,49 @@ public class RenameCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        Location targetLocation = targetBlock.getLocation();
+        List<Location> parts = protectedParts(targetBlock);
 
         // A single clearing keyword removes the name; anything else is treated as the new name.
-        if (args.length == 1 && CLEAR_KEYWORDS.contains(args[0].toLowerCase())) {
-            handleRemoveName(player, targetLocation);
+        if (args.length == 1 && CLEAR_KEYWORDS.contains(args[0].toLowerCase(Locale.ROOT))) {
+            handleRemoveName(player, parts);
         } else {
-            handleSetName(player, targetLocation, String.join(" ", args));
+            handleSetName(player, parts, String.join(" ", args));
         }
 
         return true;
     }
 
-    private void handleSetName(Player player, Location location, String name) {
+    /**
+     * The positions that carry the container's protection, the targeted one first.
+     *
+     * <p>Each half of a double chest has its own record. Naming only the half being looked at left the
+     * container showing its name or not depending on which side was clicked.</p>
+     *
+     * @return never empty; the targeted position alone if nothing is protected
+     */
+    private List<Location> protectedParts(Block target) {
+        List<Location> parts = new ArrayList<>(2);
+        if (chestLocker.isChestLocked(target)) {
+            parts.add(target.getLocation());
+        }
+        Block partner = ContainerUtils.getDoubleChestPartner(target);
+        if (partner != null && chestLocker.isChestLocked(partner)) {
+            parts.add(partner.getLocation());
+        }
+        if (parts.isEmpty()) {
+            parts.add(target.getLocation());
+        }
+        return parts;
+    }
+
+    private void handleSetName(Player player, List<Location> parts, String name) {
+        Location location = parts.get(0);
         ContainerNameManager.NameResult result = nameManager.setContainerName(location, player, name);
+        if (result.isSuccess()) {
+            for (Location other : parts.subList(1, parts.size())) {
+                nameManager.setContainerName(other, player, name);
+            }
+        }
 
         messages.send(player, result.getMessageKey(),
                 "name", name,
@@ -82,11 +115,27 @@ public class RenameCommand implements CommandExecutor, TabCompleter {
                 "limit", result.getDetails() == null ? "" : result.getDetails());
     }
 
-    private void handleRemoveName(Player player, Location location) {
+    private void handleRemoveName(Player player, List<Location> parts) {
+        // Containers named before 3.1.1 can have the name on either half.
+        Location location = parts.get(0);
+        for (Location part : parts) {
+            if (nameManager.hasCustomName(part)) {
+                location = part;
+                break;
+            }
+        }
+
         // Read the name before it is cleared, so the confirmation can still refer to it.
         String describedBefore = containerName(location);
 
         ContainerNameManager.NameResult result = nameManager.removeContainerName(location, player);
+        if (result.isSuccess()) {
+            for (Location part : parts) {
+                if (nameManager.hasCustomName(part)) {
+                    nameManager.removeContainerName(part, player);
+                }
+            }
+        }
 
         messages.send(player, result.getMessageKey(),
                 "container", result.isSuccess() ? describedBefore : containerName(location));

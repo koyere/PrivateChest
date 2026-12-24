@@ -1,6 +1,5 @@
 package me.tuplugin.privatechest;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -58,7 +57,9 @@ public class LockCommand implements CommandExecutor, TabCompleter {
         String password = args[0];
         Block targetBlock = ContainerUtils.getTargetContainer(player);
 
-        if (targetBlock == null) {
+        // Targeting also finds types the server has disabled, so that existing locks on them can still be
+        // removed. A new lock needs the type to be allowed.
+        if (targetBlock == null || !ContainerUtils.isLockableContainer(targetBlock.getType())) {
             messages.send(player, "not_a_chest");
             return true;
         }
@@ -86,23 +87,7 @@ public class LockCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        // Lock every part of the container, rolling back if any part fails so a double chest can
-        // never end up with one protected half and one open half.
-        boolean allLockedSuccessfully = true;
-        List<Block> lockedParts = new ArrayList<>(blocksToLock.size());
-        for (Block block : blocksToLock) {
-            if (chestLocker.lockChest(block, player, password)) {
-                lockedParts.add(block);
-            } else {
-                allLockedSuccessfully = false;
-                break;
-            }
-        }
-
-        if (!allLockedSuccessfully) {
-            for (Block locked : lockedParts) {
-                chestLocker.removeProtection(locked);
-            }
+        if (!chestLocker.lockContainer(blocksToLock, player, password)) {
             messages.send(player, "error_generic");
             return true;
         }

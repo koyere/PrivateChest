@@ -1,6 +1,8 @@
 package me.tuplugin.privatechest;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.bukkit.block.Block;
@@ -71,6 +73,7 @@ public class SignProtectionListener implements Listener {
         }
 
         Set<Block> chestBlocks = findNearbyChests(signBlock);
+        chestBlocks.removeIf(chestBlock -> !ContainerUtils.isLockableContainer(chestBlock.getType()));
 
         if (chestBlocks.isEmpty()) {
             messages.send(player, "sign_no_chest_found");
@@ -104,16 +107,7 @@ public class SignProtectionListener implements Listener {
             }
         }
 
-        String password = generateSignPassword();
-
-        boolean anyLocked = false;
-        for (Block chestBlock : chestBlocks) {
-            if (chestLocker.lockChest(chestBlock, player, password)) {
-                anyLocked = true;
-            }
-        }
-
-        if (!anyLocked) {
+        if (!chestLocker.lockContainer(chestBlocks, player, generateSignPassword())) {
             messages.send(player, "sign_lock_failed");
             event.setCancelled(true);
             return;
@@ -169,38 +163,35 @@ public class SignProtectionListener implements Listener {
             return;
         }
 
-        Set<Block> chestBlocks = findNearbyChests(block);
-        if (chestBlocks.isEmpty()) {
-            return;
-        }
-
-        Block lockedChest = null;
-        for (Block chestBlock : chestBlocks) {
+        // Ownership is decided per container. A sign can stand between containers of different players,
+        // and owning one of them must never release the others.
+        List<Block> locked = new ArrayList<>();
+        List<Block> owned = new ArrayList<>();
+        for (Block chestBlock : findNearbyChests(block)) {
             if (chestLocker.isChestLocked(chestBlock)) {
-                lockedChest = chestBlock;
-                break;
+                locked.add(chestBlock);
+                if (chestLocker.isOwner(chestBlock, player)) {
+                    owned.add(chestBlock);
+                }
             }
         }
 
-        if (lockedChest == null) {
+        if (locked.isEmpty()) {
             return;
         }
 
-        if (!chestLocker.isOwner(lockedChest, player) && !player.hasPermission("privatechest.admin")) {
+        boolean ownsAny = !owned.isEmpty();
+        if (!ownsAny && !player.hasPermission("privatechest.admin")) {
             event.setCancelled(true);
             messages.send(player, "sign_cannot_break");
             return;
         }
 
-        // Ownership is captured before the records are removed. Checking afterwards always reported
-        // "not the owner", so owners were shown the admin notice when breaking their own sign.
-        boolean wasOwner = chestLocker.isOwner(lockedChest, player);
-
-        for (Block chestBlock : chestBlocks) {
+        for (Block chestBlock : ownsAny ? owned : locked) {
             chestLocker.removeProtection(chestBlock);
         }
 
-        messages.send(player, wasOwner ? "sign_chest_unlocked" : "admin_sign_break_notice");
+        messages.send(player, ownsAny ? "sign_chest_unlocked" : "admin_sign_break_notice");
     }
 
     /**
@@ -279,9 +270,8 @@ public class SignProtectionListener implements Listener {
     }
 
     private void addContainer(Set<Block> target, Block candidate) {
-        if (ContainerUtils.isLockableContainer(candidate.getType())) {
-            target.addAll(ContainerUtils.getContainerBlocks(candidate));
-        }
+        // Empty for anything that is not a container.
+        target.addAll(ContainerUtils.getContainerBlocks(candidate));
     }
 
     /**

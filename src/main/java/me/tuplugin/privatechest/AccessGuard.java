@@ -4,8 +4,11 @@ import me.tuplugin.privatechest.container.ContainerFamily;
 import me.tuplugin.privatechest.storage.Protection;
 import me.tuplugin.privatechest.storage.ProtectionKey;
 import me.tuplugin.privatechest.storage.ProtectionStore;
+import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.DoubleChestInventory;
+import org.bukkit.inventory.Inventory;
 
 /**
  * The single place that decides whether someone may use a protected container.
@@ -40,13 +43,36 @@ public final class AccessGuard {
      *
      * <p>Rules out the whole chunk with a single lookup. Used by handlers that fire constantly, such
      * as hopper transfers and piston moves.</p>
+     *
+     * <p>A block on the edge of a chunk also asks about the chunk next to it. A double chest can straddle
+     * the border with only the far half recorded: that happens when someone places a chest against a
+     * locked one, and looking at this chunk alone would let them open both through their own half.</p>
      */
     public boolean mayHaveProtections(Block block) {
         if (block == null || store.isEmpty()) {
             return false;
         }
-        return store.hasProtectionsInChunk(block.getWorld().getName(),
-                block.getX() >> 4, block.getZ() >> 4);
+
+        String world = block.getWorld().getName();
+        int x = block.getX();
+        int z = block.getZ();
+        int chunkX = x >> 4;
+        int chunkZ = z >> 4;
+
+        if (store.hasProtectionsInChunk(world, chunkX, chunkZ)) {
+            return true;
+        }
+
+        int edgeX = edgeOffset(x);
+        int edgeZ = edgeOffset(z);
+        return (edgeX != 0 && store.hasProtectionsInChunk(world, chunkX + edgeX, chunkZ))
+                || (edgeZ != 0 && store.hasProtectionsInChunk(world, chunkX, chunkZ + edgeZ));
+    }
+
+    /** Which neighbouring chunk a coordinate touches: -1, 1, or 0 when it is not on an edge. */
+    private static int edgeOffset(int coordinate) {
+        int local = coordinate & 15;
+        return local == 0 ? -1 : local == 15 ? 1 : 0;
     }
 
     /**
@@ -66,7 +92,7 @@ public final class AccessGuard {
         }
 
         // Only inspect block data if the block could actually be half of a double chest.
-        if (!ContainerUtils.isLockableContainer(block.getType())) {
+        if (!ContainerUtils.isContainer(block.getType())) {
             return null;
         }
 
@@ -83,12 +109,35 @@ public final class AccessGuard {
 
     /**
      * Finds the protection covering an inventory's container, if any.
+     *
+     * <p>Works from the inventory's location. {@code Inventory#getHolder()} returns a block state, which
+     * copies the whole container, and this runs for every item a hopper moves on the server.</p>
      */
-    public Protection findProtection(org.bukkit.inventory.Inventory inventory) {
+    public Protection findProtection(Inventory inventory) {
         if (inventory == null || store.isEmpty()) {
             return null;
         }
 
+        if (inventory instanceof DoubleChestInventory) {
+            // The combined inventory reports a single position, so each half is looked up on its own.
+            DoubleChestInventory doubleChest = (DoubleChestInventory) inventory;
+            Protection left = findSingleProtection(doubleChest.getLeftSide());
+            return left != null ? left : findSingleProtection(doubleChest.getRightSide());
+        }
+        return findSingleProtection(inventory);
+    }
+
+    private Protection findSingleProtection(Inventory inventory) {
+        if (inventory == null) {
+            return null;
+        }
+
+        Location location = inventory.getLocation();
+        if (location != null && location.getWorld() != null) {
+            return store.get(ProtectionKey.of(location));
+        }
+
+        // No position reported: fall back to the expensive route rather than letting it through.
         for (Block block : ContainerUtils.getInventoryBlocks(inventory)) {
             Protection protection = store.get(ProtectionKey.of(block));
             if (protection != null) {

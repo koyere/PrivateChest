@@ -3,6 +3,7 @@ package me.tuplugin.privatechest.commands;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -136,14 +137,14 @@ public class TrustCommand implements CommandExecutor, TabCompleter {
             for (String uuid : trustManager.getTrustedPlayers((Player) sender)) {
                 String name = trustManager.getPlayerName(uuid);
                 if (name != null) {
-                    alreadyTrusted.add(name.toLowerCase());
+                    alreadyTrusted.add(name.toLowerCase(Locale.ROOT));
                 }
             }
 
             List<String> options = new ArrayList<>();
             options.add("list");
             for (String name : TabUtils.visiblePlayerNames(sender, "")) {
-                if (!alreadyTrusted.contains(name.toLowerCase())) {
+                if (!alreadyTrusted.contains(name.toLowerCase(Locale.ROOT))) {
                     options.add(name);
                 }
             }

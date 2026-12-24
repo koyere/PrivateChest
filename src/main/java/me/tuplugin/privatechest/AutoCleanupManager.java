@@ -9,6 +9,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -47,6 +48,9 @@ public class AutoCleanupManager {
     private final AtomicBoolean cleanupRunning = new AtomicBoolean(false);
 
     private SchedulerUtils.Task periodicCleanupTask;
+
+    /** Where the last periodic pass stopped. Volatile because passes can run on different threads. */
+    private volatile ChunkId lastPeriodicChunk;
 
     public AutoCleanupManager(PrivateChest plugin, ProtectionStore store, TrustManager trustManager) {
         this.plugin = plugin;
@@ -154,19 +158,35 @@ public class AutoCleanupManager {
             keys.add(key);
         }
 
-        int limit = type == CleanupType.PERIODIC ? getMaxChunksPerPass() : Integer.MAX_VALUE;
+        boolean limited = type == CleanupType.PERIODIC;
+        int limit = limited ? getMaxChunksPerPass() : Integer.MAX_VALUE;
 
-        List<ChunkBatch> batches = new ArrayList<>(Math.min(grouped.size(), limit));
-        for (Map.Entry<ChunkId, List<ProtectionKey>> entry : grouped.entrySet()) {
+        List<ChunkId> order = new ArrayList<>(grouped.keySet());
+        if (limited && order.size() > limit) {
+            // Each pass continues where the previous one stopped. Starting from the beginning every time
+            // would examine the same chunks forever and never reach the rest.
+            Collections.sort(order);
+            ChunkId last = lastPeriodicChunk;
+            if (last != null) {
+                int found = Collections.binarySearch(order, last);
+                Collections.rotate(order, -(found >= 0 ? found + 1 : -found - 1));
+            }
+        }
+
+        List<ChunkBatch> batches = new ArrayList<>(Math.min(order.size(), limit));
+        for (ChunkId id : order) {
             if (batches.size() >= limit) {
                 break;
             }
             // Worlds that are not mounted have nothing to verify against; leave their records alone.
-            World world = Bukkit.getWorld(entry.getKey().world);
+            World world = Bukkit.getWorld(id.world);
             if (world == null) {
                 continue;
             }
-            batches.add(new ChunkBatch(world, entry.getKey().chunkX, entry.getKey().chunkZ, entry.getValue()));
+            batches.add(new ChunkBatch(world, id.chunkX, id.chunkZ, grouped.get(id)));
+            if (limited) {
+                lastPeriodicChunk = id;
+            }
         }
         return batches;
     }
@@ -352,7 +372,7 @@ public class AutoCleanupManager {
     /**
      * Identifies a chunk for grouping purposes.
      */
-    private static final class ChunkId {
+    private static final class ChunkId implements Comparable<ChunkId> {
         private final String world;
         private final int chunkX;
         private final int chunkZ;
@@ -365,6 +385,16 @@ public class AutoCleanupManager {
             int h = world.hashCode();
             h = 31 * h + chunkX;
             this.hash = 31 * h + chunkZ;
+        }
+
+        @Override
+        public int compareTo(ChunkId other) {
+            int byWorld = world.compareTo(other.world);
+            if (byWorld != 0) {
+                return byWorld;
+            }
+            int byX = Integer.compare(chunkX, other.chunkX);
+            return byX != 0 ? byX : Integer.compare(chunkZ, other.chunkZ);
         }
 
         @Override

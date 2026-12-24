@@ -7,6 +7,11 @@ import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -43,25 +48,53 @@ public class ChestLocker {
      * @return false if the block is invalid, already locked, or the password could not be hashed
      */
     public boolean lockChest(Block block, Player player, String password) {
-        if (block == null || player == null || password == null || password.isEmpty()) {
+        return block != null && lockContainer(Collections.singletonList(block), player, password);
+    }
+
+    /**
+     * Locks every block of a container under one password, or none of them.
+     *
+     * <p>The password is hashed once for the whole container. Hashing is slow on purpose and runs on the
+     * server thread, so doing it per block made a double chest cost twice as much for no benefit.</p>
+     *
+     * @return false if any block is invalid or already locked, or the password could not be hashed. In
+     *         that case nothing is left locked
+     */
+    public boolean lockContainer(Collection<Block> blocks, Player player, String password) {
+        if (blocks == null || blocks.isEmpty() || player == null || password == null || password.isEmpty()) {
             return false;
         }
 
-        ProtectionKey key = ProtectionKey.of(block);
-        if (key == null || store.isProtected(key)) {
-            return false;
+        Map<ProtectionKey, String> targets = new LinkedHashMap<>();
+        for (Block block : blocks) {
+            ProtectionKey key = ProtectionKey.of(block);
+            if (key == null || store.isProtected(key)) {
+                return false;
+            }
+            targets.put(key, block.getType().name());
         }
 
         String hashedPassword = PasswordManager.hashPassword(password);
         if (hashedPassword == null) {
-            plugin.getLogger().warning("Could not hash the password for the container at " + key.serialize()
-                    + ". The container was not locked.");
+            plugin.getLogger().warning("Could not hash the password for the container at "
+                    + targets.keySet().iterator().next().serialize() + ". The container was not locked.");
             return false;
         }
 
-        Protection protection = new Protection(player.getUniqueId(), hashedPassword,
-                block.getType().name(), null);
-        return store.add(key, protection);
+        List<ProtectionKey> locked = new ArrayList<>(targets.size());
+        for (Map.Entry<ProtectionKey, String> target : targets.entrySet()) {
+            Protection protection =
+                    new Protection(player.getUniqueId(), hashedPassword, target.getValue(), null);
+            if (!store.add(target.getKey(), protection)) {
+                // Someone else got there first. Undo, so a double chest never ends up half open.
+                for (ProtectionKey key : locked) {
+                    store.remove(key);
+                }
+                return false;
+            }
+            locked.add(target.getKey());
+        }
+        return true;
     }
 
     /**

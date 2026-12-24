@@ -8,6 +8,7 @@ import org.bukkit.command.TabCompleter;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The {@code /privatechest} admin command.
@@ -41,7 +42,7 @@ public class PrivateChestCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        switch (args[0].toLowerCase()) {
+        switch (args[0].toLowerCase(Locale.ROOT)) {
             case "reload":
                 handleReload(sender);
                 return true;
@@ -107,7 +108,7 @@ public class PrivateChestCommand implements CommandExecutor, TabCompleter {
             return;
         }
 
-        String target = args[1].toLowerCase();
+        String target = args[1].toLowerCase(Locale.ROOT);
         messages.send(sender, "migrate_started", "type", target);
 
         DataManager.MigrationResult result = plugin.getDataManager().migrate(target);

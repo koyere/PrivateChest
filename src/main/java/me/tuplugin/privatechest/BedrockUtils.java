@@ -1,6 +1,7 @@
 package me.tuplugin.privatechest;
 
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 
 import java.lang.reflect.Method;
@@ -209,22 +210,12 @@ public class BedrockUtils {
             }
             line.append(word);
 
-            String colour = lastColourCode(word);
-            if (colour != null) {
-                activeColour = colour;
-            }
+            // Everything in effect, not just the last code: for "\u00A7c\u00A7l" that would carry the bold over
+            // and lose the red.
+            activeColour = ChatColor.getLastColors(activeColour + word);
         }
 
         return result.append(line).toString();
-    }
-
-    private String lastColourCode(String text) {
-        for (int i = text.length() - 2; i >= 0; i--) {
-            if (text.charAt(i) == '\u00A7') {
-                return text.substring(i, i + 2);
-            }
-        }
-        return null;
     }
 
     /**

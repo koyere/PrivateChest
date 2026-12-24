@@ -10,6 +10,8 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryPickupItemEvent;
 
+import java.util.Locale;
+
 /**
  * Stops automated systems from moving items in or out of protected containers.
  *
@@ -50,12 +52,12 @@ public class HopperProtectionListener implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInventoryMove(InventoryMoveItemEvent event) {
-        if (plugin.getProtectionStore().isEmpty() || isHopperAccessAllowed()) {
-            return;
-        }
+        // The index is asked before the configuration: almost every transfer ends at the first check,
+        // and a map lookup is cheaper than resolving a configuration path.
+        boolean touchesProtected = accessGuard.findProtection(event.getSource()) != null
+                || accessGuard.findProtection(event.getDestination()) != null;
 
-        if (accessGuard.findProtection(event.getSource()) != null
-                || accessGuard.findProtection(event.getDestination()) != null) {
+        if (touchesProtected && !isHopperAccessAllowed()) {
             event.setCancelled(true);
         }
     }
@@ -65,11 +67,7 @@ public class HopperProtectionListener implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInventoryPickup(InventoryPickupItemEvent event) {
-        if (plugin.getProtectionStore().isEmpty() || isHopperAccessAllowed()) {
-            return;
-        }
-
-        if (accessGuard.findProtection(event.getInventory()) != null) {
+        if (accessGuard.findProtection(event.getInventory()) != null && !isHopperAccessAllowed()) {
             event.setCancelled(true);
         }
     }
@@ -117,7 +115,7 @@ public class HopperProtectionListener implements Listener {
                     }
 
                     Block candidate = centerBlock.getRelative(x, y, z);
-                    if (!ContainerUtils.isLockableContainer(candidate.getType())) {
+                    if (!ContainerUtils.isContainer(candidate.getType())) {
                         continue;
                     }
                     if (!accessGuard.mayHaveProtections(candidate)) {
@@ -140,13 +138,13 @@ public class HopperProtectionListener implements Listener {
      * A readable name for a block type, used in the denial message.
      */
     private String getBlockDisplayName(Material type) {
-        String translated = messages.rawOrNull("block_name_" + type.name().toLowerCase());
+        String translated = messages.rawOrNull("block_name_" + type.name().toLowerCase(Locale.ROOT));
         if (translated != null) {
             return translated;
         }
 
         // No translation configured: fall back to a tidied version of the material name.
-        String name = type.name().toLowerCase().replace('_', ' ');
+        String name = type.name().toLowerCase(Locale.ROOT).replace('_', ' ');
         return Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
 }

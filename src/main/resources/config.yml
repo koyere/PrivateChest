@@ -348,6 +348,10 @@ auto-cleanup:
 # - Be picked up into one by a hopper or hopper minecart
 # - Be placed next to a container the placing player has no access to
 #
+# Copper golems (Minecraft 1.21.9+) follow this setting too: by default they cannot take items out of
+# or put items into a locked container. This needs Paper, Folia or a fork of them. Spigot gives plugins
+# no way to stop a golem, so on Spigot do not rely on locks where golems can reach.
+#
 # Players can still place hoppers next to containers they own or are trusted on, so their own
 # sorting systems keep working. 2.x refused next to any locked container, including your own.
 #

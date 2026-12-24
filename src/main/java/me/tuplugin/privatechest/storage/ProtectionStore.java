@@ -248,34 +248,38 @@ public final class ProtectionStore {
     // --- Internals ---
 
     private void indexOwner(ProtectionKey key, UUID owner) {
-        byOwner.computeIfAbsent(owner, k -> ConcurrentHashMap.newKeySet()).add(key);
+        addToIndex(byOwner, owner, key);
     }
 
     private void unindexOwner(ProtectionKey key, UUID owner) {
-        Set<ProtectionKey> keys = byOwner.get(owner);
-        if (keys == null) {
-            return;
-        }
-        keys.remove(key);
-        if (keys.isEmpty()) {
-            byOwner.remove(owner, keys);
-        }
+        removeFromIndex(byOwner, owner, key);
     }
 
     private void indexChunk(ProtectionKey key) {
-        byChunk.computeIfAbsent(ChunkKey.of(key), k -> ConcurrentHashMap.newKeySet()).add(key);
+        addToIndex(byChunk, ChunkKey.of(key), key);
     }
 
     private void unindexChunk(ProtectionKey key) {
-        ChunkKey chunk = ChunkKey.of(key);
-        Set<ProtectionKey> keys = byChunk.get(chunk);
-        if (keys == null) {
-            return;
-        }
-        keys.remove(key);
-        if (keys.isEmpty()) {
-            byChunk.remove(chunk, keys);
-        }
+        removeFromIndex(byChunk, ChunkKey.of(key), key);
+    }
+
+    // Both run inside the map's own lock for that entry. On Folia, regions lock and unlock at the same
+    // time: checking for an empty set and dropping it in separate steps could discard a set that another
+    // region had just added to, and a protection missing from the chunk index is not enforced.
+
+    private static <K> void addToIndex(Map<K, Set<ProtectionKey>> index, K indexKey, ProtectionKey key) {
+        index.compute(indexKey, (k, keys) -> {
+            Set<ProtectionKey> target = keys == null ? ConcurrentHashMap.newKeySet() : keys;
+            target.add(key);
+            return target;
+        });
+    }
+
+    private static <K> void removeFromIndex(Map<K, Set<ProtectionKey>> index, K indexKey, ProtectionKey key) {
+        index.computeIfPresent(indexKey, (k, keys) -> {
+            keys.remove(key);
+            return keys.isEmpty() ? null : keys;
+        });
     }
 
     private void markDirty(ProtectionKey key) {

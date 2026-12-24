@@ -6,6 +6,29 @@ Releases from 2.1 onwards have their own detailed file; this page is the summary
 
 ---
 
+## [3.1.1]
+
+**Full notes: [changelog3_1_1.md](changelog3_1_1.md)**
+
+Security and reliability update, recommended for every server.
+
+### Fixed
+- Breaking a private sign between two owners' containers could unlock the other player's container
+- A chest placed against a locked one across a chunk border could open both
+- Types listed in `containers.disabled` lost the protection of already locked containers
+- YAML storage lost protections in worlds with a dot in their name; existing records are recovered
+- A damaged `data.yml`, `config.yml` or `messages.yml` was overwritten instead of being left alone
+- Folia: simultaneous locking in two regions could leave a container unprotected until a restart
+- The periodic cleanup never got past the first `max-chunks-per-pass` chunks
+- `/renamecontainer` only named one half of a double chest
+
+### Improved
+- Copper golems cannot use locked containers, on Paper, Folia and their forks
+- Cheaper hopper transfers, double chest locking and offline name lookups
+- bStats 3.2.1, with Folia support. Checked against Minecraft 26.4
+
+---
+
 ## [3.1]
 
 **Full notes: [changelog3_1.md](changelog3_1.md)**

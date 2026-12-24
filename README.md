@@ -24,7 +24,7 @@ command and the container is yours.
 
 ### Minecraft
 
-**1.16.5 through 26.2.** One jar for all of them.
+**1.16.5 through 26.4.** One jar for all of them.
 
 Everything version-specific is resolved when the server starts, so newer containers and newer sign
 features are used when they exist and skipped quietly when they do not.
@@ -178,7 +178,7 @@ their copper chests weather.
 | `container-limits` | Per-container-type limits |
 | `security` | Password hashing strength and wrong-attempt rate limiting |
 | `auto-cleanup` | When and how hard the orphaned-record cleanup runs |
-| `hopper-protection` | Whether hoppers may reach locked containers |
+| `hopper-protection` | Whether hoppers and copper golems may reach locked containers |
 | `notify-*-on-open` | The small notices shown when a container is opened |
 
 ### Storage
@@ -276,11 +276,10 @@ to a player is hardcoded, including the sign tag and the container type names.
 | Hoppers, droppers, dispensers | Yes, configurable |
 | Hopper minecarts | Yes |
 | Placing a hopper against someone else's container | Yes |
+| Copper golems (Minecraft 1.21.9+) | On Paper, Folia and their forks. Same setting as hoppers |
 
-**Known gap:** copper golems (Minecraft 1.21.9+) carry items out of copper chests on their own. If your
-server reports that as a normal item transfer, existing protection already blocks it. If it is
-implemented purely as mob behaviour, no plugin can intercept it. Test it on your setup before relying
-on it.
+**Known gap:** Spigot gives plugins no way to stop a copper golem. On Spigot, a golem that can reach a
+locked copper chest can still take items out of it.
 
 ---
 
